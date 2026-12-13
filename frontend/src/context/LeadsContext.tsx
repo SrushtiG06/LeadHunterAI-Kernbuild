@@ -22,7 +22,7 @@ interface LeadsCtx {
 const Ctx = createContext<LeadsCtx | null>(null);
 
 export function LeadsProvider({ children }: { children: ReactNode }) {
-  const { logout, resendVerification } = useAuth();
+  const { user, logout, resendVerification } = useAuth();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [emails, setEmails] = useState<Email[]>([]);
   const [loading, setLoading] = useState(true);
@@ -101,6 +101,11 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
         <GlassCard interactive={false} className="max-w-md space-y-3 p-6">
           <h1 className="font-semibold">Can't open the workspace</h1>
           <p className="text-sm text-champagne/70">{denied}</p>
+          {denied.toLowerCase().includes('access list') && user?.email && (
+            <p className="text-sm text-champagne/70">
+              Signed in as <strong className="font-medium text-champagne-light">{user.email}</strong>. This exact address must be on the team access list.
+            </p>
+          )}
           <div className="flex gap-2">
             {denied.toLowerCase().includes('verify') && (
               <Button variant="ghost" disabled={resendingVerification} onClick={handleResendVerification}>
