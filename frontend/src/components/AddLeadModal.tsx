@@ -27,15 +27,17 @@ export default function AddLeadModal({ onClose }: { onClose: () => void }) {
   });
 
   const research = async () => {
+    const website = f.website.trim();
+    if (website.length < 3) { setError('Enter a website address to research'); return; }
     setBusy(true); setError(''); setNote('');
     try {
-      const r = await researchWebsite(f.website);
+      const r = await researchWebsite(website);
       setF((p) => ({
         ...p, website: r.website, companyName: p.companyName || r.companyName, industry: p.industry || r.industry,
-        summary: r.summary, founderName: r.founderName || p.founderName, founderRole: r.founderRole || p.founderRole,
-        contactEmail: r.contactEmail || p.contactEmail, opportunities: r.opportunities.join(', '),
+        summary: r.summary || p.summary, founderName: r.founderName || p.founderName, founderRole: r.founderRole || p.founderRole,
+        contactEmail: r.contactEmail || p.contactEmail, opportunities: r.opportunities.length ? r.opportunities.join(', ') : p.opportunities,
       }));
-      setNote(r.source === 'ai' ? 'Filled in by AI. Please check the details.' : 'Filled in using simple rules (no AI key set). Please check the details.');
+      setNote(r.source === 'ai' ? 'AI research complete. Review the details before saving.' : 'Website scan complete. Fill in any missing details before saving.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Research failed');
     } finally { setBusy(false); }
@@ -69,10 +71,10 @@ export default function AddLeadModal({ onClose }: { onClose: () => void }) {
             <input id="al-web" required placeholder="example.com" className={inputClass} {...bind('website')} />
             <Button type="button" variant="ghost" onClick={research} disabled={busy || offline || f.website.trim().length < 3}
               title={offline ? 'Start the backend to use AI research' : undefined}>
-              <Sparkles size={16} className={busy ? 'animate-spin' : ''} />Research
+              <Sparkles size={16} className={busy ? 'animate-spin' : ''} />{busy ? 'Researching…' : 'Research website'}
             </Button>
           </div>
-          {note && <p className="mt-1 text-xs text-champagne/70">{note}</p>}
+          {note && <p role="status" className="mt-1 text-xs text-champagne/70">{note}</p>}
           {offline && <p className="mt-1 text-xs text-champagne/50">Research and saving require the backend to be running.</p>}
         </div>
 

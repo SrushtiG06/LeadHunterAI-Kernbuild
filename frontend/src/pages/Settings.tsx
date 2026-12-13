@@ -1,23 +1,35 @@
 import { useEffect, useState } from 'react';
 import GlassCard from '../components/GlassCard';
 import Button from '../components/Button';
+import { useAuth } from '../context/AuthContext';
 import { useLeads } from '../context/LeadsContext';
 import { getScoring, rescoreAll, saveScoring } from '../lib/api';
 import { DEFAULT_WEIGHTS, WEIGHT_LABELS } from '../lib/scoring';
 
 export default function Settings() {
   const { offline, notify, refresh } = useLeads();
+  const { user, updateDisplayName, resetPassword } = useAuth();
   const [w, setW] = useState<Record<string, number>>(DEFAULT_WEIGHTS);
+  const [profileName, setProfileName] = useState(user?.displayName ?? '');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!offline) getScoring().then(setW).catch(() => notify('Could not load scoring rules'));
   }, [offline]);
+  useEffect(() => setProfileName(user?.displayName ?? ''), [user?.uid, user?.displayName]);
 
   const total = Object.values(w).reduce((a, b) => a + b, 0);
   const run = async (job: () => Promise<unknown>, done: string) => {
     setBusy(true);
     try { await job(); notify(done); } catch (e) { notify(e instanceof Error ? e.message : 'Something went wrong'); } finally { setBusy(false); }
+  };
+  const saveProfile = () => {
+    const name = profileName.trim();
+    if (name) void run(() => updateDisplayName(name), 'Profile updated');
+  };
+  const sendPasswordReset = () => {
+    const email = user?.email;
+    if (email) void run(() => resetPassword(email), 'Password reset email sent. Check your inbox.');
   };
 
   return (
@@ -42,9 +54,25 @@ export default function Settings() {
         </div>
         {offline && <p className="text-xs text-champagne/50">Start the backend to change scoring rules.</p>}
       </GlassCard>
-      <GlassCard className="space-y-2 p-6">
-        <h2 className="font-semibold">API keys</h2>
-        <p className="text-sm text-champagne/60">Keys stay on the server and are never sent to the browser. Set <code>OPENAI_API_KEY</code> (AI research and emails), <code>SERPER_API_KEY</code> (lead discovery) and <code>FIREBASE_PROJECT_ID</code> (login) in <code>backend/.env</code>.</p>
+      <GlassCard className="space-y-4 p-6">
+        <div>
+          <h2 className="font-semibold">Profile</h2>
+          <p className="text-sm text-champagne/60">Edit your account name and manage your sign-in password.</p>
+        </div>
+        <label className="block space-y-1 text-sm">
+          <span className="text-champagne/60">Display name</span>
+          <input value={profileName} maxLength={100} autoComplete="name" onChange={(e) => setProfileName(e.target.value)}
+            className="w-full rounded-xl border border-white/15 bg-white/[0.08] px-3 py-2 outline-none transition focus:border-burnt-light" />
+        </label>
+        <label className="block space-y-1 text-sm">
+          <span className="text-champagne/60">Sign-in email</span>
+          <input value={user?.email ?? ''} readOnly aria-readonly="true"
+            className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-champagne/60" />
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={busy || !profileName.trim() || profileName.trim() === (user?.displayName ?? '')} onClick={saveProfile}>Save profile</Button>
+          <Button type="button" variant="ghost" disabled={busy || !user?.email} onClick={sendPasswordReset}>Send password reset link</Button>
+        </div>
       </GlassCard>
     </div>
   );

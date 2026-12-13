@@ -31,6 +31,7 @@ export const getLeads = () => request<Lead[]>('/leads?limit=500');
 export const getLead = (id: string) => request<Lead>(`/leads/${id}`);
 export const createLead = (lead: NewLead) => request<Lead>('/leads', json('POST', lead));
 export const updateLeadStatus = (id: string, status: LeadStatus) => request<Lead>(`/leads/${id}/status`, json('PATCH', { status }));
+export const deleteLeads = (leadIds: string[]) => request<{ deleted: number }>('/leads/bulk-delete', json('POST', { leadIds }));
 
 export interface ResearchResult {
   companyName: string; website: string; industry: string; summary: string;

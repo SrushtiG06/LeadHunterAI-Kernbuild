@@ -58,8 +58,8 @@ export default function LeadDetail() {
       <GlassCard className="space-y-4 p-6 lg:col-span-2">
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-2xl font-semibold">{lead.companyName}</h2>
-          <Button variant="ghost" disabled={offline || enriching} onClick={enrich} title={offline ? 'Start the backend to use AI' : undefined}>
-            <Sparkles size={16} className={enriching ? 'animate-spin' : ''} />Enrich with AI
+          <Button variant="ghost" disabled={offline || enriching} onClick={enrich} aria-busy={enriching} title={offline ? 'Start the backend to use AI' : undefined}>
+            <Sparkles size={16} className={enriching ? 'animate-spin' : ''} />{enriching ? 'Enriching…' : 'Enrich with AI'}
           </Button>
         </div>
         <p className="text-sm text-champagne/60">{lead.industry} · {lead.location} · {lead.size} employees · {lead.website}</p>

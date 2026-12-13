@@ -4,11 +4,11 @@ import uuid
 from datetime import date
 from typing import Optional
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.lead import LeadCreate
-from app.models.orm import LeadORM
+from app.models.orm import EmailORM, LeadORM
 
 
 class LeadRepository:
@@ -46,3 +46,12 @@ class LeadRepository:
             setattr(row, key, value)
         self.db.commit()
         return row
+
+    def delete_many(self, lead_ids: list[str]) -> int:
+        existing_ids = list(self.db.scalars(select(LeadORM.id).where(LeadORM.id.in_(list(dict.fromkeys(lead_ids))))))
+        if not existing_ids:
+            return 0
+        self.db.execute(delete(EmailORM).where(EmailORM.lead_id.in_(existing_ids)))
+        result = self.db.execute(delete(LeadORM).where(LeadORM.id.in_(existing_ids)))
+        self.db.commit()
+        return result.rowcount if result.rowcount is not None and result.rowcount >= 0 else len(existing_ids)

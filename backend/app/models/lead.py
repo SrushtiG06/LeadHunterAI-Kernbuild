@@ -32,6 +32,14 @@ class Lead(LeadCreate):
     created_at: str
 
 
+class BulkLeadDeleteRequest(CamelModel):
+    lead_ids: list[str] = Field(min_length=1, max_length=500)
+
+
+class BulkLeadDeleteResult(CamelModel):
+    deleted: int
+
+
 class StatusUpdate(CamelModel):
     status: LeadStatus
 

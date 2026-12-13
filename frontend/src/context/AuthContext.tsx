@@ -12,6 +12,7 @@ interface AuthCtx {
   register: (name: string, email: string, password: string) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
+  updateDisplayName: (name: string) => Promise<void>;
   resendVerification: () => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -44,6 +45,7 @@ export function friendlyAuthError(err: unknown): string {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(Boolean(auth));
+  const [, setProfileRevision] = useState(0);
 
   useEffect(() => {
     if (!auth) return;
@@ -61,6 +63,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     loginWithGoogle: async () => { await signInWithPopup(need(), new GoogleAuthProvider()); },
     resetPassword: async (email) => { await sendPasswordResetEmail(need(), email); },
+    updateDisplayName: async (name) => {
+      const current = need().currentUser;
+      if (!current) throw new Error('You must be signed in to edit your profile');
+      await updateProfile(current, { displayName: name });
+      setProfileRevision((revision) => revision + 1);
+    },
     resendVerification: async () => { if (need().currentUser) await sendEmailVerification(need().currentUser!); },
     logout: async () => { await signOut(need()); },
   };

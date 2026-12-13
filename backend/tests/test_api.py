@@ -32,6 +32,31 @@ def test_missing_lead_is_404(client):
     assert client.get("/leads/nope").status_code == 404
 
 
+def test_bulk_delete_removes_selected_lead_and_its_emails(client):
+    leads = client.get("/leads?limit=2").json()
+    lead_id, keep_id = leads[0]["id"], leads[1]["id"]
+    email = client.post(f"/ai/email/{lead_id}").json()
+
+    response = client.post("/leads/bulk-delete", json={"leadIds": [lead_id]})
+
+    assert response.status_code == 200 and response.json() == {"deleted": 1}
+    assert client.get(f"/leads/{lead_id}").status_code == 404
+    assert client.get(f"/leads/{keep_id}").status_code == 200
+    assert all(item["id"] != email["id"] for item in client.get("/emails").json())
+
+
+def test_enrich_updates_researched_industry(client, monkeypatch):
+    lead = client.post("/leads", json=NEW).json()
+    monkeypatch.setattr("app.routes.ai.research_company", lambda website: ResearchResult(
+        company_name="Acme Dental", website=website, industry="Dental care", summary="Updated summary", source="ai"))
+
+    response = client.post(f"/ai/enrich/{lead['id']}")
+
+    assert response.status_code == 200
+    assert response.json()["industry"] == "Dental care"
+    assert response.json()["summary"] == "Updated summary"
+
+
 def test_scoring_weights_must_total_100(client):
     weights = client.get("/settings/scoring").json()
     bad = {**weights, "industry": weights["industry"] + 5}

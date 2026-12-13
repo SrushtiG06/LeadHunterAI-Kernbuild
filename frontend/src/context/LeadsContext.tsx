@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import Button from '../components/Button';
 import GlassCard from '../components/GlassCard';
-import { ApiError, createLead, deleteEmail, getEmails, getLeads, updateEmail, updateLeadStatus, type NewLead } from '../lib/api';
+import { ApiError, createLead, deleteEmail, deleteLeads, getEmails, getLeads, updateEmail, updateLeadStatus, type NewLead } from '../lib/api';
 import { friendlyAuthError, useAuth } from './AuthContext';
 import type { Email, Lead, LeadStatus } from '../types';
 
@@ -12,6 +12,7 @@ interface LeadsCtx {
   refresh: () => Promise<void>;
   moveLead: (id: string, status: LeadStatus) => void;
   addLead: (data: NewLead) => Promise<void>;
+  removeLeads: (ids: string[]) => Promise<number>;
   addEmail: (email: Email) => void;
   patchEmail: (id: string, patch: Partial<Pick<Email, 'subject' | 'body' | 'sent'>>) => Promise<void>;
   removeEmail: (id: string) => Promise<void>;
@@ -48,15 +49,19 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
   // Never substitute demo records when the API is unavailable.
   useEffect(() => {
     let alive = true;
-    Promise.all([getLeads(), getEmails()])
-      .then(([l, e]) => { if (alive) { setLeads(l); setEmails(e); } })
-      .catch((err) => {
+    const handleLoadError = (err: unknown) => {
         if (!alive) return;
         if (err instanceof ApiError && (err.status === 401 || err.status === 403)) { setDenied(err.message); return; }
         setOffline(true);
         notify('Backend unavailable: connect to the API to manage leads');
-      })
+    };
+    getLeads()
+      .then((l) => { if (alive) setLeads(l); })
+      .catch(handleLoadError)
       .finally(() => { if (alive) setLoading(false); });
+    getEmails()
+      .then((e) => { if (alive) setEmails(e); })
+      .catch(handleLoadError);
     return () => { alive = false; };
   }, []);
 
@@ -80,6 +85,15 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
     const created = await createLead(data);
     setLeads((prev) => [created, ...prev]);
     notify(`${created.companyName} added`);
+  };
+
+  const removeLeads = async (ids: string[]) => {
+    if (offline) throw new Error('Cannot delete leads while the backend is offline');
+    const result = await deleteLeads(ids);
+    const removed = new Set(ids);
+    setLeads((prev) => prev.filter((lead) => !removed.has(lead.id)));
+    setEmails((prev) => prev.filter((email) => !removed.has(email.leadId)));
+    return result.deleted;
   };
 
   const addEmail = (email: Email) => setEmails((prev) => [email, ...prev]);
@@ -123,7 +137,7 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  return <Ctx.Provider value={{ leads, emails, offline, refresh, moveLead, addLead, addEmail, patchEmail, removeEmail, toast, notify }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ leads, emails, offline, refresh, moveLead, addLead, removeLeads, addEmail, patchEmail, removeEmail, toast, notify }}>{children}</Ctx.Provider>;
 }
 
 export function useLeads(): LeadsCtx {

@@ -5,7 +5,9 @@ from sqlalchemy.orm import Session
 
 from app.auth import current_user
 from app.database import get_db
-from app.models.lead import Lead, LeadCreate, LeadStatus, ScoreBreakdown, StatusUpdate
+from app.models.lead import (
+    BulkLeadDeleteRequest, BulkLeadDeleteResult, Lead, LeadCreate, LeadStatus, ScoreBreakdown, StatusUpdate,
+)
 from app.services.lead_repo import LeadRepository
 from app.services.scoring import score_parts, total
 from app.services.settings_repo import get_weights
@@ -33,6 +35,14 @@ def create_lead(payload: LeadCreate, leads: LeadRepository = Depends(repo), db: 
     if payload.score == 0:
         payload.score = total(score_parts(payload, get_weights(db)))
     return leads.create(payload)
+
+
+@router.post("/bulk-delete", response_model=BulkLeadDeleteResult)
+def delete_leads(payload: BulkLeadDeleteRequest, leads: LeadRepository = Depends(repo)):
+    deleted = leads.delete_many(payload.lead_ids)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="None of the selected leads were found")
+    return BulkLeadDeleteResult(deleted=deleted)
 
 
 @router.get("/{lead_id}", response_model=Lead)
