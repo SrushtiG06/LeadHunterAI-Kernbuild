@@ -7,8 +7,8 @@ from app.services.discovery import DiscoveryError, search_places
 @pytest.mark.parametrize(
     ("status", "message"),
     [
-        (401, "rejected"),
-        (403, "rejected"),
+        (401, "HTTP 401"),
+        (403, "HTTP 403"),
         (429, "quota"),
         (503, "temporarily unavailable"),
     ],

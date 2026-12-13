@@ -26,8 +26,10 @@ def search_places(industry: str, location: str, limit: int) -> list[dict]:
         res.raise_for_status()
     except httpx.HTTPStatusError as exc:
         status = exc.response.status_code
-        if status in (401, 403):
-            raise DiscoveryError("Serper rejected SERPER_API_KEY. Check that the key is valid and active.") from exc
+        if status == 401:
+            raise DiscoveryError("Serper returned HTTP 401 and did not accept SERPER_API_KEY. Copy an active key from your Serper account.") from exc
+        if status == 403:
+            raise DiscoveryError("Serper returned HTTP 403 and denied access. Check that your Serper account and API access are active.") from exc
         if status == 429:
             raise DiscoveryError("Serper's request limit or account quota has been reached. Try again later or check your Serper account.") from exc
         if status >= 500:
