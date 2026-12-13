@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import Button from '../components/Button';
 import GlassCard from '../components/GlassCard';
 import { ApiError, createLead, deleteEmail, getEmails, getLeads, updateEmail, updateLeadStatus, type NewLead } from '../lib/api';
-import { useAuth } from './AuthContext';
+import { friendlyAuthError, useAuth } from './AuthContext';
 import type { Email, Lead, LeadStatus } from '../types';
 
 interface LeadsCtx {
@@ -28,8 +28,22 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [offline, setOffline] = useState(false);
   const [denied, setDenied] = useState<string | null>(null);
+  const [verificationMessage, setVerificationMessage] = useState<string | null>(null);
+  const [resendingVerification, setResendingVerification] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const notify = (msg: string) => { setToast(msg); window.setTimeout(() => setToast(null), 2600); };
+  const handleResendVerification = async () => {
+    setResendingVerification(true);
+    setVerificationMessage(null);
+    try {
+      await resendVerification();
+      setVerificationMessage('Verification email sent. Open its link, then sign out and sign in again.');
+    } catch (err) {
+      setVerificationMessage(friendlyAuthError(err));
+    } finally {
+      setResendingVerification(false);
+    }
+  };
 
   // Never substitute demo records when the API is unavailable.
   useEffect(() => {
@@ -89,10 +103,17 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
           <p className="text-sm text-champagne/70">{denied}</p>
           <div className="flex gap-2">
             {denied.toLowerCase().includes('verify') && (
-              <Button variant="ghost" onClick={() => resendVerification().then(() => notify('Verification email sent'))}>Resend verification email</Button>
+              <Button variant="ghost" disabled={resendingVerification} onClick={handleResendVerification}>
+                {resendingVerification ? 'Sending…' : 'Resend verification email'}
+              </Button>
             )}
             <Button onClick={logout}>Sign out</Button>
           </div>
+          {verificationMessage && (
+            <p role={verificationMessage.startsWith('Verification email sent') ? 'status' : 'alert'} className="text-sm text-champagne/70">
+              {verificationMessage}
+            </p>
+          )}
         </GlassCard>
       </div>
     );
