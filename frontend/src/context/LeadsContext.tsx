@@ -1,0 +1,107 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import Button from '../components/Button';
+import GlassCard from '../components/GlassCard';
+import { ApiError, createLead, deleteEmail, getEmails, getLeads, updateEmail, updateLeadStatus, type NewLead } from '../lib/api';
+import { useAuth } from './AuthContext';
+import type { Email, Lead, LeadStatus } from '../types';
+
+interface LeadsCtx {
+  leads: Lead[];
+  emails: Email[];
+  offline: boolean;
+  refresh: () => Promise<void>;
+  moveLead: (id: string, status: LeadStatus) => void;
+  addLead: (data: NewLead) => Promise<void>;
+  addEmail: (email: Email) => void;
+  patchEmail: (id: string, patch: Partial<Pick<Email, 'subject' | 'body' | 'sent'>>) => Promise<void>;
+  removeEmail: (id: string) => Promise<void>;
+  toast: string | null;
+  notify: (msg: string) => void;
+}
+
+const Ctx = createContext<LeadsCtx | null>(null);
+
+export function LeadsProvider({ children }: { children: ReactNode }) {
+  const { logout, resendVerification } = useAuth();
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [emails, setEmails] = useState<Email[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [offline, setOffline] = useState(false);
+  const [denied, setDenied] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const notify = (msg: string) => { setToast(msg); window.setTimeout(() => setToast(null), 2600); };
+
+  // Never substitute demo records when the API is unavailable.
+  useEffect(() => {
+    let alive = true;
+    Promise.all([getLeads(), getEmails()])
+      .then(([l, e]) => { if (alive) { setLeads(l); setEmails(e); } })
+      .catch((err) => {
+        if (!alive) return;
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) { setDenied(err.message); return; }
+        setOffline(true);
+        notify('Backend unavailable: connect to the API to manage leads');
+      })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, []);
+
+  const refresh = async () => { setLeads(await getLeads()); };
+
+  const moveLead = (id: string, status: LeadStatus) => {
+    const lead = leads.find((l) => l.id === id);
+    if (!lead || lead.status === status) return;
+    if (offline) { notify('Cannot update leads while the backend is offline'); return; }
+    const previous = lead.status;
+    setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, status } : l)));
+    notify(`${lead.companyName} moved to ${status}`);
+    updateLeadStatus(id, status).catch(() => {
+      setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, status: previous } : l)));
+      notify('Could not save the change');
+    });
+  };
+
+  const addLead = async (data: NewLead) => {
+    if (offline) throw new Error('Cannot save a lead while the backend is offline');
+    const created = await createLead(data);
+    setLeads((prev) => [created, ...prev]);
+    notify(`${created.companyName} added`);
+  };
+
+  const addEmail = (email: Email) => setEmails((prev) => [email, ...prev]);
+  const patchEmail: LeadsCtx['patchEmail'] = async (id, patch) => {
+    if (offline) throw new Error('Cannot update emails while the backend is offline');
+    const next = await updateEmail(id, patch);
+    setEmails((prev) => prev.map((e) => (e.id === id ? next : e)));
+  };
+  const removeEmail = async (id: string) => {
+    if (offline) throw new Error('Cannot delete emails while the backend is offline');
+    await deleteEmail(id);
+    setEmails((prev) => prev.filter((e) => e.id !== id));
+  };
+
+  if (loading) return <div className="grid min-h-screen place-items-center text-sm text-champagne/60">Loading leads…</div>;
+  if (denied) {
+    return (
+      <div className="grid min-h-screen place-items-center p-4">
+        <GlassCard interactive={false} className="max-w-md space-y-3 p-6">
+          <h1 className="font-semibold">Can't open the workspace</h1>
+          <p className="text-sm text-champagne/70">{denied}</p>
+          <div className="flex gap-2">
+            {denied.toLowerCase().includes('verify') && (
+              <Button variant="ghost" onClick={() => resendVerification().then(() => notify('Verification email sent'))}>Resend verification email</Button>
+            )}
+            <Button onClick={logout}>Sign out</Button>
+          </div>
+        </GlassCard>
+      </div>
+    );
+  }
+  return <Ctx.Provider value={{ leads, emails, offline, refresh, moveLead, addLead, addEmail, patchEmail, removeEmail, toast, notify }}>{children}</Ctx.Provider>;
+}
+
+export function useLeads(): LeadsCtx {
+  const c = useContext(Ctx);
+  if (!c) throw new Error('useLeads must be used inside LeadsProvider');
+  return c;
+}

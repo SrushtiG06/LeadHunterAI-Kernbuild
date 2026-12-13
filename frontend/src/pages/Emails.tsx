@@ -1,0 +1,55 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Copy, Mail } from 'lucide-react';
+import Button from '../components/Button';
+import GlassCard from '../components/GlassCard';
+import { useLeads } from '../context/LeadsContext';
+import type { Email } from '../types';
+
+const emailField = 'w-full rounded-xl border border-white/15 bg-white/[0.08] px-3 py-2 text-sm outline-none transition focus:border-burnt-light focus:ring-4 focus:ring-burnt/20';
+
+function EmailCard({ email }: { email: Email }) {
+  const { patchEmail, removeEmail, notify } = useLeads();
+  const [subject, setSubject] = useState(email.subject);
+  const [body, setBody] = useState(email.body);
+  const dirty = subject !== email.subject || body !== email.body;
+
+  const run = async (job: () => Promise<void>, done: string) => {
+    try { await job(); notify(done); } catch (e) { notify(e instanceof Error ? e.message : 'Something went wrong'); }
+  };
+  const copy = () => navigator.clipboard.writeText(`Subject: ${subject}\n\n${body}`).then(() => notify('Email copied')).catch(() => notify('Copying is blocked in this window'));
+
+  return (
+    <GlassCard className="space-y-3 p-5">
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <Link to={`/leads/${email.leadId}`} className="font-medium hover:underline">{email.companyName}</Link>
+        <div className="flex items-center gap-3 text-xs text-champagne/60">
+          <span>{new Date(email.createdAt).toLocaleDateString()}</span>
+          <span className={`rounded-full px-2 py-0.5 ${email.sent ? 'bg-burnt text-champagne-light' : 'bg-white/10'}`}>{email.sent ? 'Sent' : 'Draft'}</span>
+        </div>
+      </div>
+      <input aria-label="Subject" className={emailField} value={subject} onChange={(e) => setSubject(e.target.value)} />
+      <textarea aria-label="Email body" rows={8} className={emailField} value={body} onChange={(e) => setBody(e.target.value)} />
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={!dirty} onClick={() => run(() => patchEmail(email.id, { subject, body }), 'Changes saved')}>Save changes</Button>
+        <Button variant="ghost" onClick={copy}><Copy size={16} />Copy</Button>
+        <Button variant="ghost" onClick={() => run(() => patchEmail(email.id, { sent: !email.sent }), email.sent ? 'Marked as draft' : 'Marked as sent')}>{email.sent ? 'Mark as draft' : 'Mark as sent'}</Button>
+        <Button variant="ghost" className="ml-auto" onClick={() => run(() => removeEmail(email.id), 'Email deleted')}>Delete</Button>
+      </div>
+    </GlassCard>
+  );
+}
+
+export default function Emails() {
+  const { emails } = useLeads();
+  if (emails.length === 0) {
+    return (
+      <GlassCard interactive={false} className="flex flex-col items-center gap-2 p-10 text-center">
+        <Mail size={28} className="text-champagne/60" />
+        <p className="font-medium">No emails yet</p>
+        <p className="text-sm text-champagne/60">Open a lead and click Generate email. It will be saved here.</p>
+      </GlassCard>
+    );
+  }
+  return <div className="grid gap-4 lg:grid-cols-2">{emails.map((e) => <EmailCard key={e.id} email={e} />)}</div>;
+}

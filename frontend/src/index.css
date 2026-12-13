@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body { @apply bg-smoke-dark font-sans text-champagne-light antialiased; }
+::selection { background: rgba(193,98,27,.45); }
+
+/* Champagne → burnt amber gradient border, shown on hover */
+.glass-ring::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(135deg, rgba(250,240,220,.55), rgba(193,98,27,.8));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: 0; transition: opacity .3s ease;
+}
+.glass-ring:hover::before { opacity: 1; }
+
+select option { background: #3E2C23; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
