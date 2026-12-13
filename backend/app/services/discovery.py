@@ -24,6 +24,15 @@ def search_places(industry: str, location: str, limit: int) -> list[dict]:
                          headers={"X-API-KEY": key, "Content-Type": "application/json"},
                          json={"q": f"{industry} in {location}", "num": min(limit * 3, 20)})
         res.raise_for_status()
-    except httpx.HTTPError:
-        raise DiscoveryError("The search service could not be reached. Check SERPER_API_KEY and try again")
+    except httpx.HTTPStatusError as exc:
+        status = exc.response.status_code
+        if status in (401, 403):
+            raise DiscoveryError("Serper rejected SERPER_API_KEY. Check that the key is valid and active.") from exc
+        if status == 429:
+            raise DiscoveryError("Serper's request limit or account quota has been reached. Try again later or check your Serper account.") from exc
+        if status >= 500:
+            raise DiscoveryError(f"Serper is temporarily unavailable (HTTP {status}). Try again later.") from exc
+        raise DiscoveryError(f"Serper returned an unexpected HTTP {status} response.") from exc
+    except httpx.RequestError as exc:
+        raise DiscoveryError("Could not connect to Serper. Check the server's internet connection and try again.") from exc
     return [p for p in res.json().get("places", []) if p.get("website") and p.get("title")]
