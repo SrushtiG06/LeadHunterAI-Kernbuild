@@ -34,7 +34,7 @@ export default function Login() {
       <Background />
       <div className="relative z-10 w-full max-w-md animate-rise">
         <div className="mb-6 flex items-center justify-center gap-3">
-          <div className="grid h-11 w-11 place-items-center rounded-xl bg-burnt text-sm font-bold tracking-wide text-champagne shadow-md">KB</div>
+          <img src="/kernbuild-favicon.ico" alt="KernBuild" className="h-11 w-11 rounded-xl object-contain shadow-md" />
           <div><p className="text-lg font-semibold leading-tight">LeadHunter AI</p><p className="text-xs text-champagne/60">KernBuild</p></div>
         </div>
         <GlassCard interactive={false} className="space-y-4 p-6">

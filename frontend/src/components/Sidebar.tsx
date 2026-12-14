@@ -20,7 +20,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
       {open && <div className="fixed inset-0 z-30 bg-burnt-dark/30 lg:hidden" onClick={onClose} />}
       <aside className={`fixed inset-y-3 left-3 z-40 flex w-60 flex-col rounded-2xl border border-white/15 bg-gradient-to-b from-white/[0.12] to-white/[0.04] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_10px_40px_rgba(0,0,0,0.35)] backdrop-blur-2xl backdrop-saturate-150 transition-transform lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-[110%]'}`}>
         <div className="mb-8 flex items-center gap-3 px-2">
-          <div className="relative h-10 w-10"><span className="absolute inset-0 animate-pulse-ring rounded-xl bg-burnt/40" /><span className="absolute inset-0 animate-pulse-ring rounded-xl bg-champagne/40 [animation-delay:1.5s]" /><div className="relative grid h-10 w-10 place-items-center rounded-xl bg-burnt text-sm font-bold tracking-wide text-champagne shadow-md">KB</div></div>
+          <div className="relative h-10 w-10"><span className="absolute inset-0 animate-pulse-ring rounded-xl bg-burnt/40" /><span className="absolute inset-0 animate-pulse-ring rounded-xl bg-champagne/40 [animation-delay:1.5s]" /><img src="/kernbuild-favicon.ico" alt="KernBuild" className="relative h-10 w-10 rounded-xl object-contain shadow-md" /></div>
           <div>
             <p className="font-semibold leading-tight">LeadHunter AI</p>
             <p className="text-xs text-champagne/60">KernBuild</p>
