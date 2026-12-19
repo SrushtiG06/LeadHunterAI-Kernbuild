@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Copy, Mail } from 'lucide-react';
 import Button from '../components/Button';
 import GlassCard from '../components/GlassCard';
+import SendEmailConfirmModal from '../components/SendEmailConfirmModal';
 import { useLeads } from '../context/LeadsContext';
 import type { Email } from '../types';
 
@@ -12,6 +13,8 @@ function EmailCard({ email }: { email: Email }) {
   const { leads, patchEmail, sendEmail, removeEmail, notify } = useLeads();
   const [subject, setSubject] = useState(email.subject);
   const [body, setBody] = useState(email.body);
+  const [sendConfirmationOpen, setSendConfirmationOpen] = useState(false);
+  const [sending, setSending] = useState(false);
   const dirty = subject !== email.subject || body !== email.body;
   const recipient = leads.find((lead) => lead.id === email.leadId)?.contactEmail ?? '';
 
@@ -20,16 +23,19 @@ function EmailCard({ email }: { email: Email }) {
   };
   const copy = () => navigator.clipboard.writeText(`Subject: ${subject}\n\n${body}`).then(() => notify('Email copied')).catch(() => notify('Copying is blocked in this window'));
   const send = async () => {
-    if (!recipient || email.sent) return;
-    if (!window.confirm(`Send this email to ${recipient}?`)) return;
+    if (!recipient || email.sent || sending) return;
+    setSending(true);
     try {
       if (dirty) await patchEmail(email.id, { subject, body });
       await sendEmail(email.id);
+      setSendConfirmationOpen(false);
       const message = `Email sent to ${recipient}. Lead moved to Contacted.`;
       notify(message);
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Could not send this email';
       notify(message, 'error');
+    } finally {
+      setSending(false);
     }
   };
 
@@ -48,9 +54,16 @@ function EmailCard({ email }: { email: Email }) {
         <Button disabled={!dirty} onClick={() => run(() => patchEmail(email.id, { subject, body }), 'Changes saved')}>Save changes</Button>
         <Button variant="ghost" onClick={copy}><Copy size={16} />Copy</Button>
         {!email.sent && <Button variant="ghost" disabled={!recipient} title={recipient ? `Send to ${recipient}` : 'Add a contact email to this lead first'}
-          onClick={() => void send()}>Send email</Button>}
+          onClick={() => setSendConfirmationOpen(true)}>Send email</Button>}
         <Button variant="ghost" className="ml-auto" onClick={() => run(() => removeEmail(email.id), 'Email deleted')}>Delete</Button>
       </div>
+      {sendConfirmationOpen && <SendEmailConfirmModal
+        companyName={email.companyName}
+        recipient={recipient}
+        sending={sending}
+        onCancel={() => setSendConfirmationOpen(false)}
+        onConfirm={() => void send()}
+      />}
     </GlassCard>
   );
 }

@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { Copy, Sparkles } from 'lucide-react';
 import GlassCard from '../components/GlassCard';
 import Button from '../components/Button';
+import SendEmailConfirmModal from '../components/SendEmailConfirmModal';
 import { useLeads } from '../context/LeadsContext';
 import { generateEmailFor, getLeadScore, updateEmail } from '../lib/api';
 import { scoreParts, type ScorePart } from '../lib/scoring';
@@ -17,6 +18,7 @@ export default function LeadDetail() {
   const [draft, setDraft] = useState('');
   const [generating, setGenerating] = useState(false);
   const [sending, setSending] = useState(false);
+  const [sendConfirmationOpen, setSendConfirmationOpen] = useState(false);
   const [draftEmailId, setDraftEmailId] = useState<string | null>(null);
   const [parts, setParts] = useState<ScorePart[]>([]);
   const emailSent = emails.some((email) => email.id === draftEmailId && email.sent);
@@ -47,7 +49,6 @@ export default function LeadDetail() {
 
   const sendDraft = async () => {
     if (!draftEmailId || !lead.contactEmail || sending || generating || offline) return;
-    if (!window.confirm(`Send this email to ${lead.contactEmail}?`)) return;
     const separator = draft.indexOf('\n\n');
     if (separator < 0) { notify('Add a subject and email body before sending'); return; }
     const subject = draft.slice(0, separator).replace(/^Subject:\s*/, '').trim();
@@ -57,6 +58,7 @@ export default function LeadDetail() {
     try {
       await updateEmail(draftEmailId, { subject, body });
       await sendEmail(draftEmailId);
+      setSendConfirmationOpen(false);
       const message = `Email sent to ${lead.contactEmail}. Lead moved to Contacted.`;
       notify(message);
     } catch (e) {
@@ -95,7 +97,7 @@ export default function LeadDetail() {
             <h3 className="font-semibold">Outreach email</h3>
             <div className="flex gap-2">
               {draft && <Button variant="ghost" onClick={() => { navigator.clipboard.writeText(draft); notify('Email copied'); }}><Copy size={16} />Copy</Button>}
-              {draft && !emailSent && <Button variant="ghost" onClick={sendDraft} disabled={sending || generating || offline || !lead.contactEmail} title={!lead.contactEmail ? 'Add a valid contact email before sending' : undefined}>{sending ? 'Sending…' : 'Send email'}</Button>}
+              {draft && !emailSent && <Button variant="ghost" onClick={() => setSendConfirmationOpen(true)} disabled={sending || generating || offline || !lead.contactEmail} title={!lead.contactEmail ? 'Add a valid contact email before sending' : undefined}>Send email</Button>}
               <Button onClick={generate} disabled={generating || sending || offline} title={offline ? 'Connect to the backend to generate an email' : undefined}><Sparkles size={16} className={generating ? 'animate-spin' : ''} />{generating ? 'Generating…' : draft ? 'Regenerate' : 'Generate email'}</Button>
             </div>
           </div>
@@ -132,6 +134,13 @@ export default function LeadDetail() {
           <p className="text-sm">{lead.contactEmail}</p>
         </GlassCard>
       </div>
+      {sendConfirmationOpen && <SendEmailConfirmModal
+        companyName={lead.companyName}
+        recipient={lead.contactEmail}
+        sending={sending}
+        onCancel={() => setSendConfirmationOpen(false)}
+        onConfirm={() => void sendDraft()}
+      />}
     </div>
   );
 }
