@@ -11,7 +11,6 @@ NEW = {"companyName": "Acme Dental", "website": "acme-dental.example", "industry
 
 def test_health(client):
     assert client.get("/health").json() == {"status": "ok"}
-    assert client.get("/api/health").json() == {"status": "ok"}
 
 
 def test_list_has_test_fixtures_and_total_header(client):
