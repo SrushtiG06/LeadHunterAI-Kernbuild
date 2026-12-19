@@ -20,7 +20,7 @@ def search_places(industry: str, location: str, limit: int) -> list[dict]:
     if not key:
         raise DiscoveryError("Lead discovery is not set up yet: add SERPER_API_KEY to backend/.env")
     try:
-        res = httpx.post("https://google.serper.dev/places", timeout=20,
+        res = httpx.post("https://google.serper.dev/places", timeout=httpx.Timeout(6, connect=3),
                          headers={"X-API-KEY": key, "Content-Type": "application/json"},
                          json={"q": f"{industry} in {location}", "num": min(limit * 3, 20)})
         res.raise_for_status()

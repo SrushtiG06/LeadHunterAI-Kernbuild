@@ -52,6 +52,7 @@ class ResearchResult(CamelModel):
     company_name: str = ""
     website: str
     industry: str = ""
+    location: str = ""
     summary: str = ""
     founder_name: str = ""
     founder_role: str = ""
@@ -88,9 +89,9 @@ class Email(CamelModel):
 
 
 class EmailUpdate(CamelModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True, extra="forbid")
     subject: Optional[str] = Field(default=None, max_length=300)
     body: Optional[str] = None
-    sent: Optional[bool] = None
 
 
 class DiscoverRequest(CamelModel):

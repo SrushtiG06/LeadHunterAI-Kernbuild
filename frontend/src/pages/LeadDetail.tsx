@@ -4,21 +4,22 @@ import { Copy, Sparkles } from 'lucide-react';
 import GlassCard from '../components/GlassCard';
 import Button from '../components/Button';
 import { useLeads } from '../context/LeadsContext';
-import { enrichLead, generateEmailFor, getLeadScore } from '../lib/api';
+import { generateEmailFor, getLeadScore, updateEmail } from '../lib/api';
 import { scoreParts, type ScorePart } from '../lib/scoring';
 import { useCountUp } from '../hooks/useCountUp';
 import { LEAD_STATUSES, type Email, type LeadStatus } from '../types';
 
 export default function LeadDetail() {
   const { id } = useParams();
-  const { leads, moveLead, notify, offline, addEmail, refresh } = useLeads();
+  const { leads, emails, loading, moveLead, notify, offline, addEmail, sendEmail } = useLeads();
   const lead = leads.find((l) => l.id === id);
   const score = useCountUp(lead?.score ?? 0, 1200);
   const [draft, setDraft] = useState('');
-  const [typing, setTyping] = useState(false);
-  const [full, setFull] = useState('');
-  const [enriching, setEnriching] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [draftEmailId, setDraftEmailId] = useState<string | null>(null);
   const [parts, setParts] = useState<ScorePart[]>([]);
+  const emailSent = emails.some((email) => email.id === draftEmailId && email.sent);
 
   useEffect(() => {
     if (!lead) return;
@@ -26,31 +27,46 @@ export default function LeadDetail() {
     getLeadScore(lead.id).then(setParts).catch(() => setParts(scoreParts(lead)));
   }, [lead?.id, lead?.score, offline]);
 
-  useEffect(() => {
-    if (!typing) return;
-    if (draft.length >= full.length) { setTyping(false); return; }
-    const t = window.setTimeout(() => setDraft(full.slice(0, draft.length + 3)), 12);
-    return () => window.clearTimeout(t);
-  }, [typing, draft, full]);
-
-  if (!lead) return <GlassCard className="p-6">Lead not found. <Link to="/leads" className="text-burnt underline">Back to leads</Link></GlassCard>;
+  if (!lead) return <GlassCard className="p-6">{loading ? 'Loading lead…' : <>Lead not found. <Link to="/leads" className="text-burnt underline">Back to leads</Link></>}</GlassCard>;
 
   const generate = async () => {
-    if (offline) return;
-    let saved: Email;
-    try { saved = await generateEmailFor(lead.id); }
-    catch (e) { notify(e instanceof Error ? e.message : 'Could not generate the email'); return; }
-    addEmail(saved);
-    notify('Email saved to Emails');
-    setFull(`Subject: ${saved.subject}\n\n${saved.body}`); setDraft(''); setTyping(true);
+    if (offline || generating) return;
+    setGenerating(true);
+    try {
+      const saved: Email = await generateEmailFor(lead.id);
+      addEmail(saved);
+      setDraftEmailId(saved.id);
+      notify(draft ? 'Email draft replaced' : 'Email draft saved');
+      setDraft(`Subject: ${saved.subject}\n\n${saved.body}`);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Could not generate the email');
+    } finally {
+      setGenerating(false);
+    }
   };
 
-  const enrich = async () => {
-    setEnriching(true);
-    try { await enrichLead(lead.id); await refresh(); notify('Lead updated with fresh research'); }
-    catch (e) { notify(e instanceof Error ? e.message : 'Could not enrich this lead'); }
-    finally { setEnriching(false); }
+  const sendDraft = async () => {
+    if (!draftEmailId || !lead.contactEmail || sending || generating || offline) return;
+    if (!window.confirm(`Send this email to ${lead.contactEmail}?`)) return;
+    const separator = draft.indexOf('\n\n');
+    if (separator < 0) { notify('Add a subject and email body before sending'); return; }
+    const subject = draft.slice(0, separator).replace(/^Subject:\s*/, '').trim();
+    const body = draft.slice(separator + 2).trim();
+    if (!subject || !body) { notify('Add a subject and email body before sending'); return; }
+    setSending(true);
+    try {
+      await updateEmail(draftEmailId, { subject, body });
+      await sendEmail(draftEmailId);
+      const message = `Email sent to ${lead.contactEmail}. Lead moved to Contacted.`;
+      notify(message);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'Could not send this email';
+      notify(message, 'error');
+    } finally {
+      setSending(false);
+    }
   };
+
   const r = 52, c = 2 * Math.PI * r;
 
   return (
@@ -58,9 +74,6 @@ export default function LeadDetail() {
       <GlassCard className="space-y-4 p-6 lg:col-span-2">
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-2xl font-semibold">{lead.companyName}</h2>
-          <Button variant="ghost" disabled={offline || enriching} onClick={enrich} aria-busy={enriching} title={offline ? 'Start the backend to use AI' : undefined}>
-            <Sparkles size={16} className={enriching ? 'animate-spin' : ''} />{enriching ? 'Enriching…' : 'Enrich with AI'}
-          </Button>
         </div>
         <p className="text-sm text-champagne/60">{lead.industry} · {lead.location} · {lead.size} employees · {lead.website}</p>
         <p>{lead.summary}</p>
@@ -81,15 +94,15 @@ export default function LeadDetail() {
           <div className="mb-2 flex items-center justify-between">
             <h3 className="font-semibold">Outreach email</h3>
             <div className="flex gap-2">
-              {draft && !typing && <Button variant="ghost" onClick={() => { navigator.clipboard.writeText(draft); notify('Email copied'); }}><Copy size={16} />Copy</Button>}
-              <Button onClick={generate} disabled={typing || offline}><Sparkles size={16} className={typing ? 'animate-spin' : ''} />{draft ? 'Regenerate' : 'Generate email'}</Button>
+              {draft && <Button variant="ghost" onClick={() => { navigator.clipboard.writeText(draft); notify('Email copied'); }}><Copy size={16} />Copy</Button>}
+              {draft && !emailSent && <Button variant="ghost" onClick={sendDraft} disabled={sending || generating || offline || !lead.contactEmail} title={!lead.contactEmail ? 'Add a valid contact email before sending' : undefined}>{sending ? 'Sending…' : 'Send email'}</Button>}
+              <Button onClick={generate} disabled={generating || sending || offline} title={offline ? 'Connect to the backend to generate an email' : undefined}><Sparkles size={16} className={generating ? 'animate-spin' : ''} />{generating ? 'Generating…' : draft ? 'Regenerate' : 'Generate email'}</Button>
             </div>
           </div>
           {draft ? (
             <div className="relative">
-              <textarea value={draft} onChange={(e) => setDraft(e.target.value)} readOnly={typing} rows={9}
+              <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={9}
                 className="w-full rounded-xl border border-white/15 bg-white/[0.08] p-3 text-sm outline-none focus:border-burnt" />
-              {typing && <span className="absolute bottom-4 right-4 h-4 w-0.5 animate-blink bg-burnt" />}
             </div>
           ) : <p className="text-sm text-champagne/60">Generate a personalised email from this company’s research.</p>}
         </div>

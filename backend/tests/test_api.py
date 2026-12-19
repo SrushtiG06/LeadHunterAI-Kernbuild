@@ -1,6 +1,7 @@
 import pytest
 
 from app.models.lead import ResearchResult
+from app.services.email_sender import EmailSendError
 from app.services.scraper import ScrapeError, assert_public
 
 NEW = {"companyName": "Acme Dental", "website": "acme-dental.example", "industry": "Healthcare", "location": "Pune",
@@ -57,6 +58,17 @@ def test_enrich_updates_researched_industry(client, monkeypatch):
     assert response.json()["summary"] == "Updated summary"
 
 
+def test_research_api_returns_location(client, monkeypatch):
+    monkeypatch.setattr("app.routes.ai.research_company", lambda website: ResearchResult(
+        company_name="Acme Dental", website=website, industry="Healthcare",
+        location="Pune, Maharashtra, India", source="heuristic"))
+
+    response = client.post("/ai/research", json={"website": "https://acme.example"})
+
+    assert response.status_code == 200
+    assert response.json()["location"] == "Pune, Maharashtra, India"
+
+
 def test_scoring_weights_must_total_100(client):
     weights = client.get("/settings/scoring").json()
     bad = {**weights, "industry": weights["industry"] + 5}
@@ -64,26 +76,100 @@ def test_scoring_weights_must_total_100(client):
     assert client.put("/settings/scoring", json=weights).status_code == 200
 
 
-def test_email_lifecycle(client):
-    lead_id = client.get("/leads").json()[0]["id"]
+def test_email_lifecycle(client, monkeypatch):
+    lead_id = client.post("/leads", json=NEW).json()["id"]
     email = client.post(f"/ai/email/{lead_id}").json()
     assert email["subject"] and email["body"] and email["sent"] is False
-    patched = client.patch(f"/emails/{email['id']}", json={"sent": True, "subject": "Hello"}).json()
-    assert patched["sent"] is True and patched["subject"] == "Hello"
+    patched = client.patch(f"/emails/{email['id']}", json={"subject": "Hello"}).json()
+    assert patched["sent"] is False and patched["subject"] == "Hello"
+    monkeypatch.setattr("app.routes.emails.send_email", lambda *args: None)
+    sent = client.post(f"/emails/{email['id']}/send")
+    assert sent.status_code == 200 and sent.json()["sent"] is True
+    assert client.get(f"/leads/{lead_id}").json()["status"] == "Contacted"
+    assert client.post(f"/emails/{email['id']}/send").status_code == 409
     assert any(e["id"] == email["id"] for e in client.get("/emails").json())
     assert client.delete(f"/emails/{email['id']}").status_code == 204
 
 
+def test_email_send_failure_keeps_draft_unsent(client, monkeypatch):
+    lead_id = client.post("/leads", json=NEW).json()["id"]
+    email = client.post(f"/ai/email/{lead_id}").json()
+    monkeypatch.setattr("app.routes.emails.send_email", lambda *args: (_ for _ in ()).throw(EmailSendError("SMTP unavailable")))
+
+    response = client.post(f"/emails/{email['id']}/send")
+
+    assert response.status_code == 503
+    saved = next(item for item in client.get("/emails").json() if item["id"] == email["id"])
+    assert saved["sent"] is False
+    assert client.get(f"/leads/{lead_id}").json()["status"] == "New"
+
+
+def test_email_sent_state_cannot_be_changed_without_sending(client):
+    lead_id = client.post("/leads", json=NEW).json()["id"]
+    email = client.post(f"/ai/email/{lead_id}").json()
+
+    response = client.patch(f"/emails/{email['id']}", json={"sent": True})
+
+    assert response.status_code == 422
+    saved = next(item for item in client.get("/emails").json() if item["id"] == email["id"])
+    assert saved["sent"] is False
+
+
+def test_email_send_requires_lead_contact_address(client):
+    lead = client.post("/leads", json={**NEW, "contactEmail": ""}).json()
+    email = client.post(f"/ai/email/{lead['id']}").json()
+
+    response = client.post(f"/emails/{email['id']}/send")
+
+    assert response.status_code == 422
+
+
+def test_regenerate_email_returns_different_fallback(client, monkeypatch):
+    monkeypatch.setattr("app.services.email_gen.ask_json", lambda *args, **kwargs: None)
+    lead = client.post("/leads", json=NEW).json()
+
+    first = client.post(f"/ai/email/{lead['id']}").json()
+    second = client.post(f"/ai/email/{lead['id']}").json()
+
+    assert first["id"] == second["id"]
+    assert (first["subject"], first["body"]) != (second["subject"], second["body"])
+    drafts = [email for email in client.get("/emails").json()
+              if email["leadId"] == lead["id"] and not email["sent"]]
+    assert len(drafts) == 1 and drafts[0]["id"] == second["id"]
+
+
+def test_regeneration_keeps_sent_email_and_replaces_unsent_draft(client, monkeypatch):
+    monkeypatch.setattr("app.services.email_gen.ask_json", lambda *args, **kwargs: None)
+    monkeypatch.setattr("app.routes.emails.send_email", lambda *args: None)
+    lead = client.post("/leads", json=NEW).json()
+    sent = client.post(f"/ai/email/{lead['id']}").json()
+    assert client.post(f"/emails/{sent['id']}/send").status_code == 200
+
+    draft = client.post(f"/ai/email/{lead['id']}").json()
+    emails = [email for email in client.get("/emails").json() if email["leadId"] == lead["id"]]
+
+    assert draft["id"] != sent["id"]
+    assert len(emails) == 2
+    assert next(email for email in emails if email["id"] == sent["id"])["sent"] is True
+    assert next(email for email in emails if email["id"] == draft["id"])["sent"] is False
+
+
 def test_discover_creates_scored_leads_and_skips_duplicates(client, monkeypatch):
-    places = [{"title": "Bright Smiles", "website": "https://www.brightsmiles.example"},
+    places = [{"title": "Bright Smiles", "website": "https://www.brightsmiles.example",
+               "category": "Dental clinic", "address": "Pune, India", "snippet": "Family dental practice"},
               {"title": "Acme Dental Again", "website": "https://acme-dental.example/contact"}]
     monkeypatch.setattr("app.routes.discover.search_places", lambda *a: places)
-    monkeypatch.setattr("app.routes.discover.research_company", lambda url: ResearchResult(
-        website=url, industry="Healthcare", summary="Dental clinic", opportunities=["Booking app"], source="heuristic"))
+    def fail_if_researched(*args, **kwargs):
+        pytest.fail("lead discovery must not wait for website scraping")
+    monkeypatch.setattr("app.services.ai_research.research_company", fail_if_researched)
     res = client.post("/discover", json={"industry": "dentists", "location": "Pune", "limit": 5})
     assert res.status_code == 201
     names = [l["companyName"] for l in res.json()]
     assert names == ["Bright Smiles"]  # the Acme site already exists as a lead
+    lead = res.json()[0]
+    assert lead["industry"] == "Dental clinic"
+    assert lead["location"] == "Pune, India"
+    assert lead["summary"] == "Family dental practice"
 
 
 def test_discover_without_search_key_gives_clear_error(client, monkeypatch):

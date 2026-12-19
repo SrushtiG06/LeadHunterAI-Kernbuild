@@ -31,5 +31,5 @@ Local runs use SQLite by default. To use the Compose PostgreSQL service from the
 | GET / PUT | `/settings/scoring` | Read / change scoring weights (must total 100) |
 | POST | `/settings/scoring/rescore` | Re-score every lead with the current weights |
 
-With `OPENAI_API_KEY` set, research and emails use OpenAI. Without it, simple rule-based fallbacks are used.
-Only public websites can be researched (private and local addresses are rejected).
+With `OPENAI_API_KEY` set, research and emails use OpenAI. Without it, simple rule-based fallbacks are used. Lead discovery saves provider search results directly instead of waiting for website crawls.
+Website research reads the homepage and up to two relevant same-site About, Team, Contact, or Services pages. It uses structured business data when available and leaves unsupported details blank rather than guessing. Only public websites can be researched (private and local addresses are rejected).

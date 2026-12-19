@@ -4,7 +4,7 @@ import { useLeads } from '../context/LeadsContext';
 import { discoverLeads } from '../lib/api';
 import Button from './Button';
 
-const STAGES = ['Searching for companies', 'Reading their websites', 'Researching with AI', 'Scoring opportunities'];
+const STAGES = ['Searching for companies', 'Filtering duplicates', 'Scoring matches', 'Saving leads'];
 const NODES = [[18, 30], [42, 62], [70, 24], [84, 70], [30, 78], [58, 40], [12, 58], [76, 48]];
 const field = 'w-full rounded-xl border border-white/15 bg-white/[0.08] px-3 py-2 text-sm outline-none transition placeholder:text-champagne/40 focus:border-burnt-light focus:ring-4 focus:ring-burnt/20';
 
@@ -55,7 +55,7 @@ export default function DiscoveryOverlay({ onClose }: { onClose: () => void }) {
         <h2 className="text-lg font-semibold">Find leads</h2>
         {step === 'form' ? (
           <form onSubmit={start} className="mt-3 space-y-3">
-            <p className="text-sm text-champagne/60">Search for real businesses. Each one is researched and scored automatically.</p>
+            <p className="text-sm text-champagne/60">Find and score businesses quickly. Details are taken from search results; research websites separately for deeper company information.</p>
             <input required minLength={2} placeholder="Industry, e.g. dental clinics" className={field} value={industry} onChange={(e) => setIndustry(e.target.value)} />
             <input required minLength={2} placeholder="City, e.g. Pune" className={field} value={location} onChange={(e) => setLocation(e.target.value)} />
             <label className="flex items-center justify-between text-sm text-champagne/70">How many (1–10)

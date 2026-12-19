@@ -34,7 +34,7 @@ export const updateLeadStatus = (id: string, status: LeadStatus) => request<Lead
 export const deleteLeads = (leadIds: string[]) => request<{ deleted: number }>('/leads/bulk-delete', json('POST', { leadIds }));
 
 export interface ResearchResult {
-  companyName: string; website: string; industry: string; summary: string;
+  companyName: string; website: string; industry: string; location: string; summary: string;
   founderName: string; founderRole: string; contactEmail: string; opportunities: string[];
   source: 'ai' | 'heuristic';
 }
@@ -45,7 +45,8 @@ export const discoverLeads = (industry: string, location: string, limit: number)
 
 export const getEmails = () => request<Email[]>('/emails');
 export const generateEmailFor = (id: string) => request<Email>(`/ai/email/${id}`, json('POST'));
-export const updateEmail = (id: string, patch: Partial<Pick<Email, 'subject' | 'body' | 'sent'>>) => request<Email>(`/emails/${id}`, json('PATCH', patch));
+export const sendEmail = (id: string) => request<Email>(`/emails/${id}/send`, json('POST'));
+export const updateEmail = (id: string, patch: Partial<Pick<Email, 'subject' | 'body'>>) => request<Email>(`/emails/${id}`, json('PATCH', patch));
 export const deleteEmail = (id: string) => request<void>(`/emails/${id}`, json('DELETE'));
 
 export const getLeadScore = (id: string) => request<{ score: number; parts: ScorePart[] }>(`/leads/${id}/score`).then((r) => r.parts);

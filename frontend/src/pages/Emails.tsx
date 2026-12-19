@@ -9,15 +9,29 @@ import type { Email } from '../types';
 const emailField = 'w-full rounded-xl border border-white/15 bg-white/[0.08] px-3 py-2 text-sm outline-none transition focus:border-burnt-light focus:ring-4 focus:ring-burnt/20';
 
 function EmailCard({ email }: { email: Email }) {
-  const { patchEmail, removeEmail, notify } = useLeads();
+  const { leads, patchEmail, sendEmail, removeEmail, notify } = useLeads();
   const [subject, setSubject] = useState(email.subject);
   const [body, setBody] = useState(email.body);
   const dirty = subject !== email.subject || body !== email.body;
+  const recipient = leads.find((lead) => lead.id === email.leadId)?.contactEmail ?? '';
 
   const run = async (job: () => Promise<void>, done: string) => {
     try { await job(); notify(done); } catch (e) { notify(e instanceof Error ? e.message : 'Something went wrong'); }
   };
   const copy = () => navigator.clipboard.writeText(`Subject: ${subject}\n\n${body}`).then(() => notify('Email copied')).catch(() => notify('Copying is blocked in this window'));
+  const send = async () => {
+    if (!recipient || email.sent) return;
+    if (!window.confirm(`Send this email to ${recipient}?`)) return;
+    try {
+      if (dirty) await patchEmail(email.id, { subject, body });
+      await sendEmail(email.id);
+      const message = `Email sent to ${recipient}. Lead moved to Contacted.`;
+      notify(message);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'Could not send this email';
+      notify(message, 'error');
+    }
+  };
 
   return (
     <GlassCard className="space-y-3 p-5">
@@ -33,7 +47,8 @@ function EmailCard({ email }: { email: Email }) {
       <div className="flex flex-wrap gap-2">
         <Button disabled={!dirty} onClick={() => run(() => patchEmail(email.id, { subject, body }), 'Changes saved')}>Save changes</Button>
         <Button variant="ghost" onClick={copy}><Copy size={16} />Copy</Button>
-        <Button variant="ghost" onClick={() => run(() => patchEmail(email.id, { sent: !email.sent }), email.sent ? 'Marked as draft' : 'Marked as sent')}>{email.sent ? 'Mark as draft' : 'Mark as sent'}</Button>
+        {!email.sent && <Button variant="ghost" disabled={!recipient} title={recipient ? `Send to ${recipient}` : 'Add a contact email to this lead first'}
+          onClick={() => void send()}>Send email</Button>}
         <Button variant="ghost" className="ml-auto" onClick={() => run(() => removeEmail(email.id), 'Email deleted')}>Delete</Button>
       </div>
     </GlassCard>
@@ -41,12 +56,12 @@ function EmailCard({ email }: { email: Email }) {
 }
 
 export default function Emails() {
-  const { emails } = useLeads();
+  const { emails, emailsLoading } = useLeads();
   if (emails.length === 0) {
     return (
       <GlassCard interactive={false} className="flex flex-col items-center gap-2 p-10 text-center">
         <Mail size={28} className="text-champagne/60" />
-        <p className="font-medium">No emails yet</p>
+        <p className="font-medium">{emailsLoading ? 'Loading emails…' : 'No emails yet'}</p>
         <p className="text-sm text-champagne/60">Open a lead and click Generate email. It will be saved here.</p>
       </GlassCard>
     );

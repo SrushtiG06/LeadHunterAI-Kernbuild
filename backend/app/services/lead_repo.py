@@ -26,6 +26,10 @@ class LeadRepository:
         rows = self.db.scalars(stmt.order_by(LeadORM.created_at.desc(), LeadORM.score.desc()).limit(limit).offset(offset))
         return list(rows), count
 
+    def recent(self, limit: int = 500) -> list[LeadORM]:
+        stmt = select(LeadORM).order_by(LeadORM.created_at.desc(), LeadORM.score.desc()).limit(limit)
+        return list(self.db.scalars(stmt))
+
     def all(self) -> list[LeadORM]:
         return list(self.db.scalars(select(LeadORM)))
 
@@ -40,6 +44,17 @@ class LeadRepository:
         self.db.add(row)
         self.db.commit()
         return row
+
+    def create_many(self, items: list[LeadCreate]) -> list[LeadORM]:
+        if not items:
+            return []
+        rows = [
+            LeadORM(id=uuid.uuid4().hex[:8], created_at=date.today().isoformat(), **item.model_dump())
+            for item in items
+        ]
+        self.db.add_all(rows)
+        self.db.commit()
+        return rows
 
     def update(self, row: LeadORM, **fields) -> LeadORM:
         for key, value in fields.items():

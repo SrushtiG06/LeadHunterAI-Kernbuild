@@ -10,6 +10,7 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.main import app  # noqa: E402
+from app.database import engine  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -35,4 +36,5 @@ def client():
             })
             assert response.status_code == 201
         yield c
+    engine.dispose()
     DB.unlink(missing_ok=True)

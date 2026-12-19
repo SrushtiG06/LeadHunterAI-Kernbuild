@@ -7,7 +7,7 @@ import { useLeads } from '../context/LeadsContext';
 import { LEAD_STATUSES } from '../types';
 
 export default function Dashboard() {
-  const { leads, emails } = useLeads();
+  const { leads, emails, loading } = useLeads();
   const hot = leads.filter((l) => l.score >= 80).length;
   const won = leads.filter((l) => l.status === 'Won').length;
   const closed = leads.filter((l) => l.status === 'Won' || l.status === 'Lost').length;
@@ -16,10 +16,10 @@ export default function Dashboard() {
   return (
     <div className="space-y-6">
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total leads" value={leads.length} note="Across all industries" icon={Users} />
-        <StatCard label="Hot leads" value={hot} note="Score 80 or above" icon={Flame} highlight delay={80} />
-        <StatCard label="Emails sent" value={emails.filter((e) => e.sent).length} note="Marked as sent" icon={Send} delay={160} />
-        <StatCard label="Win rate" value={closed ? Math.round((won / closed) * 100) : 0} suffix="%" note="Of closed leads" icon={Trophy} delay={240} />
+        <StatCard label="Total leads" value={leads.length} note="Across all industries" icon={Users} loading={loading} />
+        <StatCard label="Hot leads" value={hot} note="Score 80 or above" icon={Flame} highlight delay={80} loading={loading} />
+        <StatCard label="Emails sent" value={emails.filter((e) => e.sent).length} note="Marked as sent" icon={Send} delay={160} loading={loading} />
+        <StatCard label="Win rate" value={closed ? Math.round((won / closed) * 100) : 0} suffix="%" note="Of closed leads" icon={Trophy} delay={240} loading={loading} />
       </section>
 
       <section className="grid gap-6 lg:grid-cols-3">
@@ -29,7 +29,7 @@ export default function Dashboard() {
             <Link to="/leads" className="text-sm text-burnt hover:underline">View all</Link>
           </div>
           <ul className="divide-y divide-white/10">
-            {recent.length === 0 && <li className="py-6 text-center text-sm text-champagne/60">No leads yet. Add one or search for companies to get started.</li>}
+            {recent.length === 0 && <li className="py-6 text-center text-sm text-champagne/60">{loading ? 'Loading leads…' : 'No leads yet. Add one or search for companies to get started.'}</li>}
             {recent.map((l, i) => (
               <li key={l.id} className="animate-rise" style={{ animationDelay: `${380 + i * 60}ms` }}>
                 <Link to={`/leads/${l.id}`} className="group flex items-center gap-4 rounded-xl px-2 py-3 transition-all hover:translate-x-1 hover:bg-white/[0.08]">

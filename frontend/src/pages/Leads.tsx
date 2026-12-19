@@ -36,7 +36,7 @@ function HighlightedText({ text, query }: { text: string; query: string }) {
 }
 
 export default function Leads() {
-  const { leads: all, offline, removeLeads, notify } = useLeads();
+  const { leads: all, loading, offline, removeLeads, notify } = useLeads();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const q = searchParams.get('q') ?? '';
@@ -158,7 +158,7 @@ export default function Leads() {
           </tbody>
         </table>
         {leads.length === 0 && <p className="p-6 text-center text-sm text-champagne/60">
-          {all.length === 0 ? 'No leads yet. Add one or search for companies to get started.' : `No leads with status ${status}.`}
+          {loading ? 'Loading leads…' : all.length === 0 ? 'No leads yet. Add one or search for companies to get started.' : `No leads with status ${status}.`}
         </p>}
       </div>
       {pages > 1 && (

@@ -1,23 +1,28 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import Button from '../components/Button';
 import GlassCard from '../components/GlassCard';
-import { ApiError, createLead, deleteEmail, deleteLeads, getEmails, getLeads, updateEmail, updateLeadStatus, type NewLead } from '../lib/api';
+import { ApiError, createLead, deleteEmail, deleteLeads, getEmails, getLeads, sendEmail as sendSavedEmail, updateEmail, updateLeadStatus, type NewLead } from '../lib/api';
 import { friendlyAuthError, useAuth } from './AuthContext';
 import type { Email, Lead, LeadStatus } from '../types';
+
+type ToastKind = 'success' | 'error';
 
 interface LeadsCtx {
   leads: Lead[];
   emails: Email[];
+  loading: boolean;
+  emailsLoading: boolean;
   offline: boolean;
   refresh: () => Promise<void>;
   moveLead: (id: string, status: LeadStatus) => void;
   addLead: (data: NewLead) => Promise<void>;
   removeLeads: (ids: string[]) => Promise<number>;
   addEmail: (email: Email) => void;
-  patchEmail: (id: string, patch: Partial<Pick<Email, 'subject' | 'body' | 'sent'>>) => Promise<void>;
+  sendEmail: (id: string) => Promise<void>;
+  patchEmail: (id: string, patch: Partial<Pick<Email, 'subject' | 'body'>>) => Promise<void>;
   removeEmail: (id: string) => Promise<void>;
-  toast: string | null;
-  notify: (msg: string) => void;
+  toast: { message: string; kind: ToastKind } | null;
+  notify: (msg: string, kind?: ToastKind) => void;
 }
 
 const Ctx = createContext<LeadsCtx | null>(null);
@@ -27,12 +32,16 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [emails, setEmails] = useState<Email[]>([]);
   const [loading, setLoading] = useState(true);
+  const [emailsLoading, setEmailsLoading] = useState(true);
   const [offline, setOffline] = useState(false);
   const [denied, setDenied] = useState<string | null>(null);
   const [verificationMessage, setVerificationMessage] = useState<string | null>(null);
   const [resendingVerification, setResendingVerification] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
-  const notify = (msg: string) => { setToast(msg); window.setTimeout(() => setToast(null), 2600); };
+  const [toast, setToast] = useState<{ message: string; kind: ToastKind } | null>(null);
+  const notify = (msg: string, kind: ToastKind = 'success') => {
+    setToast({ message: msg, kind });
+    window.setTimeout(() => setToast(null), kind === 'error' ? 5000 : 2600);
+  };
   const handleResendVerification = async () => {
     setResendingVerification(true);
     setVerificationMessage(null);
@@ -56,12 +65,13 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
         notify('Backend unavailable: connect to the API to manage leads');
     };
     getLeads()
-      .then((l) => { if (alive) setLeads(l); })
+      .then((loadedLeads) => { if (alive) setLeads(loadedLeads); })
       .catch(handleLoadError)
       .finally(() => { if (alive) setLoading(false); });
     getEmails()
-      .then((e) => { if (alive) setEmails(e); })
-      .catch(handleLoadError);
+      .then((loadedEmails) => { if (alive) setEmails(loadedEmails); })
+      .catch(handleLoadError)
+      .finally(() => { if (alive) setEmailsLoading(false); });
     return () => { alive = false; };
   }, []);
 
@@ -96,7 +106,13 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
     return result.deleted;
   };
 
-  const addEmail = (email: Email) => setEmails((prev) => [email, ...prev]);
+  const addEmail = (email: Email) => setEmails((prev) => [email, ...prev.filter((item) => item.id !== email.id)]);
+  const sendEmail: LeadsCtx['sendEmail'] = async (id) => {
+    if (offline) throw new Error('Cannot send emails while the backend is offline');
+    const sent = await sendSavedEmail(id);
+    setEmails((prev) => prev.map((item) => item.id === id ? sent : item));
+    setLeads((prev) => prev.map((lead) => lead.id === sent.leadId ? { ...lead, status: 'Contacted' } : lead));
+  };
   const patchEmail: LeadsCtx['patchEmail'] = async (id, patch) => {
     if (offline) throw new Error('Cannot update emails while the backend is offline');
     const next = await updateEmail(id, patch);
@@ -108,7 +124,6 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
     setEmails((prev) => prev.filter((e) => e.id !== id));
   };
 
-  if (loading) return <div className="grid min-h-screen place-items-center text-sm text-champagne/60">Loading leads…</div>;
   if (denied) {
     return (
       <div className="grid min-h-screen place-items-center p-4">
@@ -137,7 +152,7 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  return <Ctx.Provider value={{ leads, emails, offline, refresh, moveLead, addLead, removeLeads, addEmail, patchEmail, removeEmail, toast, notify }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ leads, emails, loading, emailsLoading, offline, refresh, moveLead, addLead, removeLeads, addEmail, sendEmail, patchEmail, removeEmail, toast, notify }}>{children}</Ctx.Provider>;
 }
 
 export function useLeads(): LeadsCtx {

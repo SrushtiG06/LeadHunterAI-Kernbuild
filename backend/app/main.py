@@ -3,17 +3,22 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from dotenv import load_dotenv
+
+BASE = Path(__file__).resolve().parent.parent
+load_dotenv(BASE / ".env")
+
 from alembic import command
 from alembic.config import Config
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import inspect
+from sqlalchemy import inspect, text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.database import engine
 from app.models import orm  # noqa: F401  (registers tables)
 from app.routes import ai, discover, emails, leads, settings
 
-BASE = Path(__file__).resolve().parent.parent
 log = logging.getLogger("leadhunter")
 
 
@@ -48,4 +53,10 @@ for module in (leads, ai, emails, discover, settings):
 
 @app.get("/health", tags=["meta"])
 def health() -> dict[str, str]:
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        log.exception("Database health check failed")
+        raise HTTPException(status_code=503, detail="Database unavailable") from exc
     return {"status": "ok"}

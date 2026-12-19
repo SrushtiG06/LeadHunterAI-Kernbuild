@@ -45,9 +45,10 @@ def enrich(lead_id: str, leads: LeadRepository = Depends(repo), db: Session = De
 
 @router.post("/email/{lead_id}", response_model=Email, status_code=201)
 def email(lead_id: str, leads: LeadRepository = Depends(repo), db: Session = Depends(get_db)):
-    """Generate an outreach email for a lead and save it."""
+    """Generate an outreach email, replacing its previous unsent draft."""
     row = leads.get(lead_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Lead not found")
-    draft = generate_email(row)
-    return EmailRepository(db).create(lead_id, draft.subject, draft.body)
+    emails = EmailRepository(db)
+    draft = generate_email(row, emails.latest_for_lead(lead_id))
+    return emails.replace_generated_draft(lead_id, draft.subject, draft.body)
