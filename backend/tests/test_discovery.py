@@ -61,6 +61,27 @@ def test_discovery_research_skips_ai_and_uses_bounded_scrape_timeout(monkeypatch
     assert result.source == "heuristic"
 
 
+def test_website_research_bounds_scraping_and_ai_wait(monkeypatch):
+    observed = {}
+
+    def fake_scrape(website, *, timeout, max_pages):
+        observed["scrape"] = (timeout, max_pages)
+        return PageData(url=website, title="Example Dental", description="Dental clinic")
+
+    def fake_ai(system, prompt, **kwargs):
+        observed["ai"] = kwargs
+        return None
+
+    monkeypatch.setattr("app.services.ai_research.scrape", fake_scrape)
+    monkeypatch.setattr("app.services.ai_research.ask_json", fake_ai)
+
+    result = research_company("https://example.test")
+
+    assert observed["scrape"] == (5, 2)
+    assert observed["ai"] == {"max_tokens": 500, "timeout": 8, "max_retries": 0}
+    assert result.source == "heuristic"
+
+
 def test_website_research_uses_relevant_pages_and_factual_fallback(monkeypatch):
     pages = {
         "https://example.test": """

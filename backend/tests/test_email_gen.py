@@ -23,7 +23,7 @@ def test_email_generation_uses_short_timeout_without_retries(monkeypatch):
 
     draft = generate_email(lead)
 
-    assert settings["timeout"] == 4
+    assert settings["timeout"] == 3
     assert settings["max_retries"] == 0
     assert draft.subject and draft.body
 

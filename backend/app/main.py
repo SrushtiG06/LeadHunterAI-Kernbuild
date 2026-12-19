@@ -41,7 +41,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="LeadHunter AI API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="LeadHunter AI API", version="1.0.0", lifespan=lifespan, root_path="/api")
 
 origins = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"],

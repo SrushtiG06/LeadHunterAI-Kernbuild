@@ -32,7 +32,7 @@ def generate_email(lead: LeadORM, previous: EmailORM | None = None) -> Generated
     if previous:
         prompt += (f"\nWrite a distinctly different email from this previous one; do not reuse its subject, opening, or angle."
                    f"\nPrevious subject: {previous.subject}\nPrevious body: {previous.body}")
-    data = ask_json(SYSTEM, prompt, max_tokens=250, timeout=4, max_retries=0)
+    data = ask_json(SYSTEM, prompt, max_tokens=250, timeout=3, max_retries=0)
     if data and data.get("subject") and data.get("body"):
         generated = GeneratedEmail(subject=str(data["subject"]), body=str(data["body"]))
         if _is_four_line_polite_body(generated.body) and (

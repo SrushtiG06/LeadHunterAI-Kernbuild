@@ -46,16 +46,16 @@ Local development uses SQLite at `backend/leadhunter.db`; Docker Compose uses Po
 
 Back up the database before migrations or manual data cleanup. For production, use a managed PostgreSQL instance, replace the example database credentials, and configure automated backups and restore testing.
 
-## Vercel team test deployment
-Deploy the frontend and API as two Vercel projects from this repository:
+## Single-project Vercel deployment
+The root `vercel.json` uses Vercel Services (currently Beta) to deploy the frontend and FastAPI backend together as one Vercel project and one deployment URL. Import this repository once and keep the Vercel **Root Directory** set to the repository root (do not select `frontend` or `backend`).
 
-1. Create a frontend project with **Root Directory** `frontend`. Use `npm run build` and `dist` as the output directory. Set `VITE_API_URL` to the deployed API origin and add `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, and `VITE_FIREBASE_APP_ID`.
-2. Create a backend project with **Root Directory** `backend`. Vercel detects the FastAPI app at `app/main.py`; its dependencies are in `requirements.txt` and Python version in `.python-version`.
-3. Use a managed PostgreSQL database for the backend. Set `DATABASE_URL` to its SQLAlchemy psycopg URL (`postgresql+psycopg://...`). Do not use the default SQLite file in serverless hosting because its filesystem is ephemeral.
-4. Set backend `FIREBASE_PROJECT_ID`, `ALLOWED_EMAILS` (comma-separated verified team emails), `CORS_ORIGINS` (the exact deployed frontend origin), and any needed `OPENAI_API_KEY` / `SERPER_API_KEY`. Keep secrets in Vercel environment settings, not Git.
-5. Add the deployed frontend hostname to Firebase Authentication's authorized domains. To enable sending, set `SMTP_USERNAME` and `SMTP_APP_PASSWORD` in the backend project settings (use a Gmail App Password, not your account password). Deploy both projects, then verify the API `/health` endpoint returns `{"status":"ok"}` and sign in with an allowlisted account.
+1. Create one Vercel project from this GitHub repository. Set the project root to the repository root so Vercel reads `vercel.json`.
+2. Use a managed PostgreSQL database such as Supabase. Set `DATABASE_URL` in the Vercel project environment to the provider's SQLAlchemy psycopg URL (`postgresql+psycopg://...`). Do not use the default SQLite file in serverless hosting because its filesystem is ephemeral.
+3. Configure `FIREBASE_PROJECT_ID`, `ALLOWED_EMAILS` (comma-separated verified team emails), `CORS_ORIGINS` (the deployed site origin), and any needed `OPENAI_API_KEY` / `SERPER_API_KEY`. Add `SMTP_USERNAME` and `SMTP_APP_PASSWORD` to enable Gmail sending. Keep all secrets in Vercel environment settings, not Git.
+4. Add `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, and `VITE_FIREBASE_APP_ID` to the project. Set `VITE_API_URL` to `/api` (do not use `http://localhost:8000` in Vercel). Local development keeps using `http://localhost:8000`.
+5. Deploy once, add the deployed hostname to Firebase Authentication's authorized domains, then verify `/api/health` returns `{"status":"ok"}` and sign in with an allowlisted account.
 
-The frontend includes an SPA rewrite so direct navigation to routes such as `/leads` works. On Vercel's free tier, serverless functions may cold-start; choose database limits/pooling appropriate for the hosting plan.
+The frontend includes an SPA rewrite so direct navigation to routes such as `/leads` works. On Vercel's free tier, serverless functions may cold-start; choose database connection limits/pooling appropriate for the hosting plan.
 
 ## Docker (optional): `docker compose up --build`
 Needs `backend/.env` filled in and the `VITE_FIREBASE_*` values set in a root `.env` file.

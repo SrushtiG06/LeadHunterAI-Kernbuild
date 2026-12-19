@@ -90,7 +90,7 @@ def _verified_person_field(candidate: str, evidence: str) -> str:
 
 
 def research_company(
-    website: str, *, use_ai: bool = True, scrape_timeout: float = 10, max_pages: int = 3
+    website: str, *, use_ai: bool = True, scrape_timeout: float = 5, max_pages: int = 2
 ) -> ResearchResult:
     page = scrape(website, timeout=scrape_timeout, max_pages=max_pages)
     prompt = (
@@ -100,7 +100,7 @@ def research_company(
         f"Headings: {'; '.join(page.headings)}\nPages and text:\n{page.text}\n"
         f"Emails found: {', '.join(page.emails)}"
     )
-    data = ask_json(SYSTEM, prompt) if use_ai else None
+    data = ask_json(SYSTEM, prompt, max_tokens=500, timeout=8, max_retries=0) if use_ai else None
     source = "ai" if data else "heuristic"
     data = data or heuristic(page)
     base = heuristic(page)
