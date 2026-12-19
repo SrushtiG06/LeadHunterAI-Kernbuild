@@ -1,5 +1,7 @@
 import pytest
+from sqlalchemy import inspect
 
+from app.database import engine
 from app.models.lead import ResearchResult
 from app.services.email_sender import EmailSendError
 from app.services.scraper import ScrapeError, assert_public
@@ -89,6 +91,12 @@ def test_email_lifecycle(client, monkeypatch):
     assert client.post(f"/emails/{email['id']}/send").status_code == 409
     assert any(e["id"] == email["id"] for e in client.get("/emails").json())
     assert client.delete(f"/emails/{email['id']}").status_code == 204
+
+
+def test_email_timestamp_column_fits_utc_microseconds(client):
+    columns = {column["name"]: column["type"] for column in inspect(engine).get_columns("emails")}
+
+    assert columns["created_at"].length >= 32
 
 
 def test_email_send_failure_keeps_draft_unsent(client, monkeypatch):

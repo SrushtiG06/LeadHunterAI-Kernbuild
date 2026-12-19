@@ -38,7 +38,7 @@ class EmailORM(Base):
     subject: Mapped[str] = mapped_column(String(300))
     body: Mapped[str] = mapped_column(Text)
     sent: Mapped[bool] = mapped_column(Boolean, default=False)
-    created_at: Mapped[str] = mapped_column(String(25))
+    created_at: Mapped[str] = mapped_column(String(40))
     lead: Mapped[LeadORM] = relationship(lazy="joined")
 
     @property
